@@ -1162,15 +1162,7 @@ gfc_init_types (void)
 	    }
 	  if (index_char > -1)
 	    {
-	      type = gfc_character_types[index_char];
-	      if (TYPE_STRING_FLAG (type))
-		{
-		  type = build_distinct_type_copy (type);
-		  TYPE_CANONICAL (type)
-		    = TYPE_CANONICAL (gfc_character_types[index_char]);
-		}
-	      else
-		type = build_variant_type_copy (type);
+	      type = build_distinct_type_copy (gfc_character_types[index_char]);
 	      TYPE_NAME (type) = NULL_TREE;
 	      TYPE_STRING_FLAG (type) = 0;
 	    }
