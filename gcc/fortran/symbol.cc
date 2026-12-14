@@ -2291,7 +2291,9 @@ gfc_copy_dummy_sym (gfc_symbol **dsym, gfc_symbol *sym, int result)
   if (!gfc_add_type (*dsym, &(sym->ts), &gfc_current_locus))
     return 1;
 
-  if (sym->attr.external
+  if (sym->attr.if_source != IFSRC_UNKNOWN && sym->formal == NULL)
+    (*dsym)->attr.if_source = sym->attr.if_source;
+  else if (sym->attr.external
       && (sym->attr.codimension || sym->attr.dimension))
     (*dsym)->attr.if_source = IFSRC_DECL;
 
