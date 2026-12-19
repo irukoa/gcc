@@ -636,6 +636,55 @@ gfc_finish_decl_attrs (tree decl, symbol_attribute *attr)
 }
 
 
+/* Return true if SYM is a compiler-generated derived-type support
+   symbol.  The definition of such a symbol is determined entirely by
+   the module interface and is therefore identical in every translation
+   unit that compiles that interface.  */
+
+static bool
+gfc_derived_type_support_symbol_p (const gfc_symbol *sym)
+{
+  if (sym->name == NULL || (!sym->attr.artificial && !sym->attr.vtab))
+    return false;
+
+  return startswith (sym->name, "__vtab_")
+    || startswith (sym->name, "__vtype_")
+    || startswith (sym->name, "__def_init")
+    || startswith (sym->name, "__copy_")
+    || startswith (sym->name, "__final_")
+    || startswith (sym->name, "__deallocate_");
+}
+
+/* Emit DECL for the compiler-generated derived-type support symbol SYM
+   as a one-only (COMDAT) symbol, so that duplicate definitions from
+   translation units compiling the same module interface are merged by
+   the linker instead of being diagnosed as multiple definitions.  */
+
+static void
+gfc_finish_derived_type_support_decl (tree decl, const gfc_symbol *sym)
+{
+  if (!SUPPORTS_ONE_ONLY
+      || !gfc_derived_type_support_symbol_p (sym)
+      || sym->attr.is_bind_c
+      || sym->binding_label
+      || !TREE_PUBLIC (decl)
+      || !TREE_STATIC (decl)
+      || DECL_EXTERNAL (decl)
+      || DECL_ONE_ONLY (decl)
+      || !DECL_ASSEMBLER_NAME_SET_P (decl))
+    return;
+
+  /* The assembler name identifies the entity uniquely and is the same in
+     every translation unit compiling the module interface.  */
+  make_decl_one_only (decl, DECL_ASSEMBLER_NAME (decl));
+
+  /* The symbol is part of the module ABI even if this unit does not
+     reference it, so keep it from being discarded as unused.  */
+  DECL_COMDAT (decl) = 1;
+  TREE_USED (decl) = 1;
+  symtab_node::get_create (decl)->forced_by_abi = true;
+}
+
 /* Apply symbol attributes to a variable, and add it to the function scope.  */
 
 static void
@@ -866,6 +915,8 @@ gfc_finish_var_decl (tree decl, gfc_symbol * sym)
     set_decl_tls_model (decl, decl_default_tls_model (decl));
 
   gfc_finish_decl_attrs (decl, &sym->attr);
+
+  gfc_finish_derived_type_support_decl (decl, sym);
 }
 
 
@@ -2801,6 +2852,8 @@ build_function_decl (gfc_symbol * sym, bool global)
     gfc_set_decl_assembler_name (fndecl, gfc_sym_mangled_function_id (sym));
 
   sym->backend_decl = fndecl;
+
+  gfc_finish_derived_type_support_decl (fndecl, sym);
 }
 
 
